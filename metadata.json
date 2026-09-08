@@ -1,0 +1,6 @@
+{
+  "name": "2048",
+  "description": "A sleek, tactile 2048 puzzle game featuring multiple game modes, procedural sound effects, smooth animations, and comprehensive statistics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

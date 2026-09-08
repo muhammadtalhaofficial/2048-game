@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    margin: 0;
+    padding: 0;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11", "tnum";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
+    overscroll-behavior: none;
+    overflow: hidden;
+  }
+
+  .pb-safe {
+    padding-bottom: max(env(safe-area-inset-bottom, 12px), 12px);
+  }
+  .pt-safe {
+    padding-top: max(env(safe-area-inset-top, 10px), 10px);
+  }
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-feature-settings: "tnum";
+}
+
+.tactile-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+html:not(.dark) .tactile-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.95), 0 1px 3px rgba(74, 64, 56, 0.08);
+}
+
+.tactile-board {
+  background-color: #B8ADA4;
+  border: 1px solid #A89D94;
+  box-shadow: inset 0 2px 6px rgba(74, 64, 56, 0.25), 0 2px 8px rgba(74, 64, 56, 0.1);
+  touch-action: none !important;
+  -webkit-user-drag: none;
+  contain: layout paint;
+  position: relative;
+}
+html.dark .tactile-board {
+  background-color: #272133;
+  border-color: #382F48;
+  box-shadow: inset 0 3px 14px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.grid-cell-bg {
+  background-color: #CDC4BC;
+  border-radius: 0.75rem;
+  box-shadow: inset 0 1px 2px rgba(74, 64, 56, 0.15);
+}
+html.dark .grid-cell-bg {
+  background-color: #382F45;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+
+@keyframes popSpawn {
+  0% { transform: scale(0.1); opacity: 0; }
+  80% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes pulseMerge {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+@keyframes floatScoreUp {
+  0% { transform: translate3d(0, 0, 0) scale(0.9); opacity: 1; }
+  100% { transform: translate3d(0, -28px, 0) scale(1.15); opacity: 0; }
+}
+
+.animate-pop-spawn {
+  animation: popSpawn 140ms cubic-bezier(0.175, 0.885, 0.32, 1.25) forwards;
+}
+
+.animate-pulse-merge {
+  animation: pulseMerge 160ms cubic-bezier(0.175, 0.885, 0.32, 1.25) forwards;
+}
+
+.float-score {
+  animation: floatScoreUp 0.6s cubic-bezier(0, 0, 0.2, 1) forwards;
+  pointer-events: none;
+}
+
+.modal-backdrop {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}

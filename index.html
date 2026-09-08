@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      // Defensive polyfill/shim for environments where window.fetch has only a getter
+      (function () {
+        function makePropertyWritable(obj, prop) {
+          if (!obj) return;
+          try {
+            var current = obj[prop];
+            Object.defineProperty(obj, prop, {
+              get: function () {
+                return current;
+              },
+              set: function (val) {
+                current = val;
+              },
+              configurable: true,
+              enumerable: true,
+            });
+          } catch (e) {}
+        }
+        makePropertyWritable(window, 'fetch');
+        if (typeof Window !== 'undefined' && Window.prototype) {
+          makePropertyWritable(Window.prototype, 'fetch');
+        }
+      })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#F7F5F2" />
+    <title>2048</title>
+    <meta name="description" content="A sleek, tactile 2048 puzzle game featuring multiple game modes, procedural sound effects, smooth animations, and comprehensive statistics." />
+    <meta property="og:title" content="2048" />
+    <meta property="og:description" content="A sleek, tactile 2048 puzzle game featuring multiple game modes, procedural sound effects, smooth animations, and comprehensive statistics." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body class="bg-[#F7F5F2] dark:bg-[#15121E] text-[#4A4038] dark:text-[#F7F5F2] font-sans antialiased overflow-hidden select-none">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
