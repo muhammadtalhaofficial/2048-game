@@ -80,12 +80,33 @@ export default function App() {
   const [showGameOver, setShowGameOver] = useState<boolean>(false);
   const [showWin, setShowWin] = useState<boolean>(false);
   const [showStats, setShowStats] = useState<boolean>(false);
+  const [statsInitialTab, setStatsInitialTab] = useState<'overview' | 'streak'>('overview');
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [showConfirmRestart, setShowConfirmRestart] = useState<boolean>(false);
   const [showLeaderboard, setShowLeaderboard] = useState<boolean>(false);
 
   // Streak & Settings
-  const [streakDays, setStreakDays] = useState<number>(3);
+  const [streakDays, setStreakDays] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('2048_streak');
+      if (saved) {
+        const parsed = parseInt(saved, 10);
+        if (!isNaN(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return 3;
+  });
+  const [streakPulseTrigger, setStreakPulseTrigger] = useState<number>(0);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('2048_streak', String(streakDays));
+    } catch {
+      // ignore
+    }
+  }, [streakDays]);
   const [settings, setSettings] = useState<Settings>(() => {
     try {
       const saved = localStorage.getItem('2048_settings');
@@ -491,6 +512,11 @@ export default function App() {
           sound.playMerge(sim.maxMergedVal);
           setScoreDelta(sim.scoreDelta);
           setTimeout(() => setScoreDelta(null), 550);
+
+          // Tactile scale feedback on streak fire icon when merging in daily challenge
+          if (mode === 'daily') {
+            setStreakPulseTrigger((prev) => prev + 1);
+          }
         }
 
         // Push to Bounded Undo Ring (max 10 entries)
@@ -911,14 +937,18 @@ export default function App() {
       {/* 1. TOP HEADER */}
       <Header
         mode={mode}
+        streakDays={streakDays}
+        streakPulseTrigger={streakPulseTrigger}
+        reducedMotion={settings.reducedMotion}
         isDark={isDark}
         isMuted={isMuted}
         onOpenLeaderboard={() => {
           sound.playClick();
           setShowLeaderboard(true);
         }}
-        onOpenStats={() => {
+        onOpenStats={(tab = 'overview') => {
           sound.playClick();
+          setStatsInitialTab(tab);
           setShowStats(true);
         }}
         onToggleSound={toggleSound}
@@ -1093,6 +1123,8 @@ export default function App() {
         isOpen={showStats}
         stats={stats}
         achievements={achievements}
+        streakDays={streakDays}
+        initialTab={statsInitialTab}
         onClose={() => setShowStats(false)}
       />
 

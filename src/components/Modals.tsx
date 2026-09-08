@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   RotateCcw,
@@ -16,6 +16,7 @@ import {
   HardDrive,
 } from 'lucide-react';
 import { GameStats, Achievement, Settings } from '../types';
+import { StreakHistoryTab } from './StreakHistoryTab';
 
 interface GameOverModalProps {
   isOpen: boolean;
@@ -240,6 +241,8 @@ interface StatsModalProps {
   isOpen: boolean;
   stats: GameStats;
   achievements: Achievement[];
+  streakDays?: number;
+  initialTab?: 'overview' | 'streak';
   onClose: () => void;
 }
 
@@ -247,8 +250,18 @@ export const StatsModal: React.FC<StatsModalProps> = ({
   isOpen,
   stats,
   achievements,
+  streakDays = 3,
+  initialTab = 'overview',
   onClose,
 }) => {
+  const [activeTab, setActiveTab] = useState<'overview' | 'streak'>(initialTab);
+
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
+
   if (!isOpen) return null;
 
   const winRate = stats.played > 0 ? Math.round((stats.won / stats.played) * 100) : 0;
@@ -290,106 +303,146 @@ export const StatsModal: React.FC<StatsModalProps> = ({
           </button>
         </div>
 
+        {/* Tab Navigation */}
+        <div className="px-5 pt-2.5 flex items-center gap-2 border-b border-[#DDD5CC] dark:border-[#362E48] shrink-0 bg-[#FAF8F5] dark:bg-[#181424]">
+          <button
+            id="tab-stats-overview"
+            type="button"
+            onClick={() => setActiveTab('overview')}
+            className={`flex items-center gap-1.5 pb-2 px-1 font-bold text-xs border-b-2 transition-all cursor-pointer ${
+              activeTab === 'overview'
+                ? 'border-[#6C4AB6] text-[#6C4AB6] dark:text-[#B39DDB]'
+                : 'border-transparent text-[#7C7067] dark:text-[#A89DAF] hover:text-[#4A4038] dark:hover:text-[#F7F5F2]'
+            }`}
+          >
+            <Trophy className="w-3.5 h-3.5" />
+            <span>Overview</span>
+          </button>
+
+          <button
+            id="tab-stats-streak"
+            type="button"
+            onClick={() => setActiveTab('streak')}
+            className={`flex items-center gap-1.5 pb-2 px-1 font-bold text-xs border-b-2 transition-all cursor-pointer ${
+              activeTab === 'streak'
+                ? 'border-[#F59E0B] text-amber-700 dark:text-amber-300'
+                : 'border-transparent text-[#7C7067] dark:text-[#A89DAF] hover:text-[#4A4038] dark:hover:text-[#F7F5F2]'
+            }`}
+          >
+            <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+            <span>Streak History</span>
+            <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+              {streakDays}d
+            </span>
+          </button>
+        </div>
+
         {/* Content */}
         <div className="p-5 overflow-y-auto space-y-4">
-          {/* Diagnostic status banner */}
-          <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
-              <div>
-                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 block">
-                  Engine: 7/7 Self-Tests Passed
-                </span>
-                <span className="text-[10px] text-[#7C7067] dark:text-[#A89DAF]">
-                  Deterministic mathematical validation active
-                </span>
-              </div>
-            </div>
-            <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-          </div>
-
-          {/* Metric cards */}
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="bg-[#F7F5F2] dark:bg-[#15121E] border border-[#DDD5CC] dark:border-[#362E48] p-3 rounded-xl text-center">
-              <span className="text-[10px] uppercase font-bold text-[#7C7067] dark:text-[#A89DAF]">Games</span>
-              <span className="font-mono-num font-bold text-lg text-[#4A4038] dark:text-[#F7F5F2] block mt-0.5">
-                {stats.played}
-              </span>
-            </div>
-            <div className="bg-[#F7F5F2] dark:bg-[#15121E] border border-[#DDD5CC] dark:border-[#362E48] p-3 rounded-xl text-center">
-              <span className="text-[10px] uppercase font-bold text-[#7C7067] dark:text-[#A89DAF]">Win Rate</span>
-              <span className="font-mono-num font-bold text-lg text-emerald-600 dark:text-emerald-400 block mt-0.5">
-                {winRate}%
-              </span>
-            </div>
-            <div className="bg-[#F7F5F2] dark:bg-[#15121E] border border-[#DDD5CC] dark:border-[#362E48] p-3 rounded-xl text-center">
-              <span className="text-[10px] uppercase font-bold text-[#7C7067] dark:text-[#A89DAF]">Highest Tile</span>
-              <span className="font-mono-num font-bold text-lg text-[#6C4AB6] dark:text-[#B39DDB] block mt-0.5">
-                {stats.highestTile}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="bg-[#F7F5F2] dark:bg-[#15121E] border border-[#DDD5CC] dark:border-[#362E48] p-3 rounded-xl">
-              <span className="text-[10px] uppercase font-bold text-[#7C7067] dark:text-[#A89DAF] block">
-                Total Score
-              </span>
-              <span className="font-mono-num font-bold text-base text-[#4A4038] dark:text-[#F7F5F2] mt-1 block">
-                {stats.totalScore.toLocaleString()}
-              </span>
-            </div>
-            <div className="bg-[#F7F5F2] dark:bg-[#15121E] border border-[#DDD5CC] dark:border-[#362E48] p-3 rounded-xl">
-              <span className="text-[10px] uppercase font-bold text-[#7C7067] dark:text-[#A89DAF] block">
-                Total Moves
-              </span>
-              <span className="font-mono-num font-bold text-base text-[#4A4038] dark:text-[#F7F5F2] mt-1 block">
-                {stats.totalMoves.toLocaleString()}
-              </span>
-            </div>
-          </div>
-
-          {/* Milestones list */}
-          <div>
-            <h4 className="text-[12px] font-bold uppercase tracking-wider text-[#7C7067] dark:text-[#A89DAF] mb-2.5">
-              Studio Milestones
-            </h4>
-            <div className="space-y-2">
-              {achievements.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between p-2.5 bg-[#F7F5F2] dark:bg-[#15121E] border border-[#DDD5CC] dark:border-[#362E48] rounded-xl"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center border ${
-                        item.unlocked
-                          ? 'bg-[#6C4AB6]/10 border-[#6C4AB6]/25 text-[#6C4AB6] dark:text-[#B39DDB]'
-                          : 'bg-[#EAE4DC] dark:bg-[#251E33] border-[#DDD5CC] dark:border-[#362E48] text-[#7C7067]'
-                      }`}
-                    >
-                      {renderAchievementIcon(item.icon)}
-                    </div>
-                    <div>
-                      <span className="text-xs font-bold text-[#4A4038] dark:text-[#F7F5F2] block">
-                        {item.title}
-                      </span>
-                      <span className="text-[10px] text-[#7C7067] dark:text-[#A89DAF]">{item.desc}</span>
-                    </div>
+          {activeTab === 'streak' ? (
+            <StreakHistoryTab streakDays={streakDays} />
+          ) : (
+            <>
+              {/* Diagnostic status banner */}
+              <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
+                  <div>
+                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 block">
+                      Engine: 7/7 Self-Tests Passed
+                    </span>
+                    <span className="text-[10px] text-[#7C7067] dark:text-[#A89DAF]">
+                      Deterministic mathematical validation active
+                    </span>
                   </div>
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      item.unlocked
-                        ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-400/10 border border-emerald-500/30'
-                        : 'text-[#7C7067] dark:text-[#A89DAF] bg-[#EAE4DC] dark:bg-[#251E33] border border-[#DDD5CC] dark:border-[#362E48]'
-                    }`}
-                  >
-                    {item.unlocked ? 'Unlocked' : item.progressText || 'Locked'}
+                </div>
+                <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+              </div>
+
+              {/* Metric cards */}
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="bg-[#F7F5F2] dark:bg-[#15121E] border border-[#DDD5CC] dark:border-[#362E48] p-3 rounded-xl text-center">
+                  <span className="text-[10px] uppercase font-bold text-[#7C7067] dark:text-[#A89DAF]">Games</span>
+                  <span className="font-mono-num font-bold text-lg text-[#4A4038] dark:text-[#F7F5F2] block mt-0.5">
+                    {stats.played}
                   </span>
                 </div>
-              ))}
-            </div>
-          </div>
+                <div className="bg-[#F7F5F2] dark:bg-[#15121E] border border-[#DDD5CC] dark:border-[#362E48] p-3 rounded-xl text-center">
+                  <span className="text-[10px] uppercase font-bold text-[#7C7067] dark:text-[#A89DAF]">Win Rate</span>
+                  <span className="font-mono-num font-bold text-lg text-emerald-600 dark:text-emerald-400 block mt-0.5">
+                    {winRate}%
+                  </span>
+                </div>
+                <div className="bg-[#F7F5F2] dark:bg-[#15121E] border border-[#DDD5CC] dark:border-[#362E48] p-3 rounded-xl text-center">
+                  <span className="text-[10px] uppercase font-bold text-[#7C7067] dark:text-[#A89DAF]">Highest Tile</span>
+                  <span className="font-mono-num font-bold text-lg text-[#6C4AB6] dark:text-[#B39DDB] block mt-0.5">
+                    {stats.highestTile}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="bg-[#F7F5F2] dark:bg-[#15121E] border border-[#DDD5CC] dark:border-[#362E48] p-3 rounded-xl">
+                  <span className="text-[10px] uppercase font-bold text-[#7C7067] dark:text-[#A89DAF] block">
+                    Total Score
+                  </span>
+                  <span className="font-mono-num font-bold text-base text-[#4A4038] dark:text-[#F7F5F2] mt-1 block">
+                    {stats.totalScore.toLocaleString()}
+                  </span>
+                </div>
+                <div className="bg-[#F7F5F2] dark:bg-[#15121E] border border-[#DDD5CC] dark:border-[#362E48] p-3 rounded-xl">
+                  <span className="text-[10px] uppercase font-bold text-[#7C7067] dark:text-[#A89DAF] block">
+                    Total Moves
+                  </span>
+                  <span className="font-mono-num font-bold text-base text-[#4A4038] dark:text-[#F7F5F2] mt-1 block">
+                    {stats.totalMoves.toLocaleString()}
+                  </span>
+                </div>
+              </div>
+
+              {/* Milestones list */}
+              <div>
+                <h4 className="text-[12px] font-bold uppercase tracking-wider text-[#7C7067] dark:text-[#A89DAF] mb-2.5">
+                  Studio Milestones
+                </h4>
+                <div className="space-y-2">
+                  {achievements.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between p-2.5 bg-[#F7F5F2] dark:bg-[#15121E] border border-[#DDD5CC] dark:border-[#362E48] rounded-xl"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center border ${
+                            item.unlocked
+                              ? 'bg-[#6C4AB6]/10 border-[#6C4AB6]/25 text-[#6C4AB6] dark:text-[#B39DDB]'
+                              : 'bg-[#EAE4DC] dark:bg-[#251E33] border-[#DDD5CC] dark:border-[#362E48] text-[#7C7067]'
+                          }`}
+                        >
+                          {renderAchievementIcon(item.icon)}
+                        </div>
+                        <div>
+                          <span className="text-xs font-bold text-[#4A4038] dark:text-[#F7F5F2] block">
+                            {item.title}
+                          </span>
+                          <span className="text-[10px] text-[#7C7067] dark:text-[#A89DAF]">{item.desc}</span>
+                        </div>
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          item.unlocked
+                            ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-400/10 border border-emerald-500/30'
+                            : 'text-[#7C7067] dark:text-[#A89DAF] bg-[#EAE4DC] dark:bg-[#251E33] border border-[#DDD5CC] dark:border-[#362E48]'
+                        }`}
+                      >
+                        {item.unlocked ? 'Unlocked' : item.progressText || 'Locked'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>
