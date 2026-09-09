@@ -1,4 +1,4 @@
-import { LeaderboardEntry } from '../types';
+import { LeaderboardEntry, StreakLeaderboardEntry } from '../types';
 import { getDailyDateString, getDailySeed, seededRandom } from './engine';
 
 const GLOBAL_COUNTRIES = [
@@ -293,4 +293,109 @@ export function formatDailyDate(dateStr: string): string {
   } catch {
     return dateStr;
   }
+}
+
+export interface StreakLeaderboardResponse {
+  entries: StreakLeaderboardEntry[];
+  userEntry: StreakLeaderboardEntry;
+  userRank: number;
+  totalCompetitors: number;
+}
+
+const GLOBAL_STREAK_COMPETITORS: Array<{
+  name: string;
+  countryCode: string;
+  countryName: string;
+  flag: string;
+  streakDays: number;
+  highestTile: number;
+  totalDailyGames: number;
+}> = [
+  { name: 'Zenith2048', countryCode: 'JP', countryName: 'Japan', flag: '🇯🇵', streakDays: 42, highestTile: 2048, totalDailyGames: 68 },
+  { name: 'AeroPixel', countryCode: 'US', countryName: 'United States', flag: '🇺🇸', streakDays: 38, highestTile: 2048, totalDailyGames: 52 },
+  { name: 'CipherShift', countryCode: 'DE', countryName: 'Germany', flag: '🇩🇪', streakDays: 35, highestTile: 2048, totalDailyGames: 49 },
+  { name: 'GridWizard', countryCode: 'GB', countryName: 'United Kingdom', flag: '🇬🇧', streakDays: 31, highestTile: 1024, totalDailyGames: 44 },
+  { name: 'Solaris_X', countryCode: 'KR', countryName: 'South Korea', flag: '🇰🇷', streakDays: 28, highestTile: 2048, totalDailyGames: 41 },
+  { name: 'NexusGlider', countryCode: 'CA', countryName: 'Canada', flag: '🇨🇦', streakDays: 24, highestTile: 1024, totalDailyGames: 37 },
+  { name: 'Valkyrie_99', countryCode: 'SE', countryName: 'Sweden', flag: '🇸🇪', streakDays: 21, highestTile: 2048, totalDailyGames: 32 },
+  { name: 'TitanMerge', countryCode: 'AU', countryName: 'Australia', flag: '🇦🇺', streakDays: 19, highestTile: 1024, totalDailyGames: 29 },
+  { name: 'QuantumKnot', countryCode: 'FR', countryName: 'France', flag: '🇫🇷', streakDays: 16, highestTile: 1024, totalDailyGames: 25 },
+  { name: 'Kurogane', countryCode: 'JP', countryName: 'Japan', flag: '🇯🇵', streakDays: 14, highestTile: 1024, totalDailyGames: 22 },
+  { name: 'TileArchitect', countryCode: 'CH', countryName: 'Switzerland', flag: '🇨🇭', streakDays: 12, highestTile: 512, totalDailyGames: 19 },
+  { name: 'HyperNova', countryCode: 'BR', countryName: 'Brazil', flag: '🇧🇷', streakDays: 10, highestTile: 512, totalDailyGames: 17 },
+  { name: 'PrismSlide', countryCode: 'NL', countryName: 'Netherlands', flag: '🇳🇱', streakDays: 8, highestTile: 512, totalDailyGames: 14 },
+  { name: 'ChronoLogic', countryCode: 'SG', countryName: 'Singapore', flag: '🇸🇬', streakDays: 7, highestTile: 1024, totalDailyGames: 12 },
+  { name: 'EchoPulse', countryCode: 'ES', countryName: 'Spain', flag: '🇪🇸', streakDays: 6, highestTile: 512, totalDailyGames: 10 },
+  { name: 'Solstice', countryCode: 'IT', countryName: 'Italy', flag: '🇮🇹', streakDays: 5, highestTile: 512, totalDailyGames: 9 },
+  { name: 'AuroraSky', countryCode: 'US', countryName: 'United States', flag: '🇺🇸', streakDays: 4, highestTile: 512, totalDailyGames: 7 },
+  { name: 'BinarySurfer', countryCode: 'CA', countryName: 'Canada', flag: '🇨🇦', streakDays: 2, highestTile: 256, totalDailyGames: 5 },
+  { name: 'MatrixMaster', countryCode: 'DE', countryName: 'Germany', flag: '🇩🇪', streakDays: 1, highestTile: 256, totalDailyGames: 3 },
+];
+
+/**
+ * Gets the simulated Streak Leaderboard, merging the current player's streak
+ */
+export function getStreakLeaderboard(userStreakDays: number = 3): StreakLeaderboardResponse {
+  const playerName = getStoredPlayerName();
+  const today = getDailyDateString();
+
+  const userEntry: StreakLeaderboardEntry = {
+    id: 'user-active-streak',
+    playerName: playerName || 'Player',
+    streakDays: userStreakDays,
+    highestTile: 2048,
+    totalDailyGames: Math.max(userStreakDays, 3),
+    countryCode: 'GLOBAL',
+    countryName: 'Worldwide',
+    flag: '🌍',
+    lastActiveDate: today,
+    isCurrentPlayer: true,
+  };
+
+  const entries: StreakLeaderboardEntry[] = GLOBAL_STREAK_COMPETITORS.map((c, i) => ({
+    id: `competitor-streak-${i}-${c.name}`,
+    playerName: c.name,
+    streakDays: c.streakDays,
+    highestTile: c.highestTile,
+    totalDailyGames: c.totalDailyGames,
+    countryCode: c.countryCode,
+    countryName: c.countryName,
+    flag: c.flag,
+    lastActiveDate: today,
+    isCurrentPlayer: false,
+  }));
+
+  entries.push(userEntry);
+
+  // Sort descending by streakDays, then by highestTile, then by totalDailyGames
+  entries.sort((a, b) => {
+    if (b.streakDays !== a.streakDays) return b.streakDays - a.streakDays;
+    if (b.highestTile !== a.highestTile) return b.highestTile - a.highestTile;
+    return b.totalDailyGames - a.totalDailyGames;
+  });
+
+  // Assign ranks
+  let userRank = 1;
+  entries.forEach((entry, idx) => {
+    entry.rank = idx + 1;
+    if (entry.isCurrentPlayer) {
+      userRank = entry.rank;
+    }
+  });
+
+  return {
+    entries,
+    userEntry,
+    userRank,
+    totalCompetitors: entries.length,
+  };
+}
+
+/**
+ * Simulated asynchronous API fetch for Streak Leaderboard
+ */
+export async function fetchStreakLeaderboard(userStreakDays: number = 3): Promise<StreakLeaderboardResponse> {
+  // Simulate standard network roundtrip latency (120ms)
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  return getStreakLeaderboard(userStreakDays);
 }

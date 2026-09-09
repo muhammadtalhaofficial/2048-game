@@ -14,9 +14,13 @@ import {
   ShieldCheck,
   Trash2,
   HardDrive,
+  History,
+  Sparkles,
 } from 'lucide-react';
-import { GameStats, Achievement, Settings } from '../types';
+import { GameStats, Achievement, Settings, MoveRecord } from '../types';
 import { StreakHistoryTab } from './StreakHistoryTab';
+import { MoveHistorySection } from './MoveHistorySection';
+import { triggerVictoryConfetti } from '../utils/confetti';
 
 interface GameOverModalProps {
   isOpen: boolean;
@@ -147,6 +151,7 @@ interface VictoryModalProps {
   score: number;
   moves: number;
   isDailyMode?: boolean;
+  reducedMotion?: boolean;
   onContinue: () => void;
   onShare: () => void;
   onOpenLeaderboard?: () => void;
@@ -157,10 +162,17 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   score,
   moves,
   isDailyMode = false,
+  reducedMotion = false,
   onContinue,
   onShare,
   onOpenLeaderboard,
 }) => {
+  useEffect(() => {
+    if (isOpen) {
+      triggerVictoryConfetti(reducedMotion);
+    }
+  }, [isOpen, reducedMotion]);
+
   if (!isOpen) return null;
 
   return (
@@ -169,11 +181,23 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 modal-backdrop"
     >
       <div className="bg-white dark:bg-[#1E192B] border border-[#DDD5CC] dark:border-[#362E48] rounded-2xl w-full max-w-sm p-6 text-center shadow-2xl space-y-4 relative overflow-hidden">
-        <div className="w-16 h-16 mx-auto rounded-2xl bg-[#DFAF00] flex items-center justify-center text-white font-black text-2xl shadow-lg ring-2 ring-amber-200/50">
+        {/* Interactive 2048 Victory Crown Emblem */}
+        <button
+          id="win-badge-2048"
+          type="button"
+          onClick={() => triggerVictoryConfetti(reducedMotion)}
+          title="Click to celebrate with confetti!"
+          className="w-16 h-16 mx-auto rounded-2xl bg-[#DFAF00] flex items-center justify-center text-white font-black text-2xl shadow-lg ring-4 ring-amber-400/40 hover:scale-105 active:scale-95 transition-all cursor-pointer group"
+        >
           2048
-        </div>
+        </button>
 
         <div>
+          <div className="flex items-center justify-center gap-1.5 mb-1">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 rounded-full">
+              <Sparkles className="w-3 h-3 text-amber-500" /> Victory Celebration
+            </span>
+          </div>
           <h3 className="text-2xl font-black text-[#4A4038] dark:text-[#F7F5F2] tracking-tight">
             You Reached 2048!
           </h3>
@@ -242,7 +266,8 @@ interface StatsModalProps {
   stats: GameStats;
   achievements: Achievement[];
   streakDays?: number;
-  initialTab?: 'overview' | 'streak';
+  moveHistory?: MoveRecord[];
+  initialTab?: 'overview' | 'moves' | 'streak';
   onClose: () => void;
 }
 
@@ -251,10 +276,11 @@ export const StatsModal: React.FC<StatsModalProps> = ({
   stats,
   achievements,
   streakDays = 3,
+  moveHistory = [],
   initialTab = 'overview',
   onClose,
 }) => {
-  const [activeTab, setActiveTab] = useState<'overview' | 'streak'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'overview' | 'moves' | 'streak'>(initialTab);
 
   useEffect(() => {
     if (isOpen) {
@@ -304,12 +330,12 @@ export const StatsModal: React.FC<StatsModalProps> = ({
         </div>
 
         {/* Tab Navigation */}
-        <div className="px-5 pt-2.5 flex items-center gap-2 border-b border-[#DDD5CC] dark:border-[#362E48] shrink-0 bg-[#FAF8F5] dark:bg-[#181424]">
+        <div className="px-5 pt-2.5 flex items-center gap-2 border-b border-[#DDD5CC] dark:border-[#362E48] shrink-0 bg-[#FAF8F5] dark:bg-[#181424] overflow-x-auto">
           <button
             id="tab-stats-overview"
             type="button"
             onClick={() => setActiveTab('overview')}
-            className={`flex items-center gap-1.5 pb-2 px-1 font-bold text-xs border-b-2 transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 pb-2 px-1 font-bold text-xs border-b-2 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'overview'
                 ? 'border-[#6C4AB6] text-[#6C4AB6] dark:text-[#B39DDB]'
                 : 'border-transparent text-[#7C7067] dark:text-[#A89DAF] hover:text-[#4A4038] dark:hover:text-[#F7F5F2]'
@@ -320,10 +346,27 @@ export const StatsModal: React.FC<StatsModalProps> = ({
           </button>
 
           <button
+            id="tab-stats-moves"
+            type="button"
+            onClick={() => setActiveTab('moves')}
+            className={`flex items-center gap-1.5 pb-2 px-1 font-bold text-xs border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+              activeTab === 'moves'
+                ? 'border-[#6C4AB6] text-[#6C4AB6] dark:text-[#B39DDB]'
+                : 'border-transparent text-[#7C7067] dark:text-[#A89DAF] hover:text-[#4A4038] dark:hover:text-[#F7F5F2]'
+            }`}
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>Move History</span>
+            <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-[#6C4AB6]/15 text-[#6C4AB6] dark:text-[#B39DDB] border border-[#6C4AB6]/30">
+              {Math.min(20, moveHistory.length)}
+            </span>
+          </button>
+
+          <button
             id="tab-stats-streak"
             type="button"
             onClick={() => setActiveTab('streak')}
-            className={`flex items-center gap-1.5 pb-2 px-1 font-bold text-xs border-b-2 transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 pb-2 px-1 font-bold text-xs border-b-2 transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'streak'
                 ? 'border-[#F59E0B] text-amber-700 dark:text-amber-300'
                 : 'border-transparent text-[#7C7067] dark:text-[#A89DAF] hover:text-[#4A4038] dark:hover:text-[#F7F5F2]'
@@ -341,6 +384,8 @@ export const StatsModal: React.FC<StatsModalProps> = ({
         <div className="p-5 overflow-y-auto space-y-4">
           {activeTab === 'streak' ? (
             <StreakHistoryTab streakDays={streakDays} />
+          ) : activeTab === 'moves' ? (
+            <MoveHistorySection moves={moveHistory} />
           ) : (
             <>
               {/* Diagnostic status banner */}
@@ -399,6 +444,9 @@ export const StatsModal: React.FC<StatsModalProps> = ({
                   </span>
                 </div>
               </div>
+
+              {/* Move History Section in Overview */}
+              <MoveHistorySection moves={moveHistory} />
 
               {/* Milestones list */}
               <div>
@@ -605,6 +653,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="checkbox"
               checked={settings.reducedMotion}
               onChange={(e) => onUpdateSettings({ reducedMotion: e.target.checked })}
+              className="w-5 h-5 rounded accent-[#6C4AB6] cursor-pointer"
+            />
+          </div>
+
+          {/* Tactile Haptic Feedback */}
+          <div className="flex items-center justify-between p-3 bg-[#F7F5F2] dark:bg-[#15121E] rounded-xl border border-[#DDD5CC] dark:border-[#362E48]">
+            <div className="flex flex-col">
+              <span className="font-semibold text-[#4A4038] dark:text-[#F7F5F2]">
+                Tactile Haptics (Vibration)
+              </span>
+              <span className="text-xs text-[#7C7067] dark:text-[#A89DAF]">
+                Vibrate on tile merges & game over
+              </span>
+            </div>
+            <input
+              id="setting-haptics-toggle"
+              type="checkbox"
+              checked={settings.hapticsEnabled !== false}
+              onChange={(e) => onUpdateSettings({ hapticsEnabled: e.target.checked })}
               className="w-5 h-5 rounded accent-[#6C4AB6] cursor-pointer"
             />
           </div>

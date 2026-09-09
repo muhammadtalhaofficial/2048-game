@@ -156,6 +156,35 @@ class SoundEngine {
       // AudioContext may be restricted
     }
   }
+
+  public playFanfare() {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+    try {
+      const notes = [
+        { freq: 523.25, time: 0, dur: 0.18 },
+        { freq: 659.25, time: 0.12, dur: 0.18 },
+        { freq: 783.99, time: 0.24, dur: 0.2 },
+        { freq: 1046.5, time: 0.38, dur: 0.45 },
+      ];
+      notes.forEach(({ freq, time, dur }) => {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime + time);
+        gain.gain.setValueAtTime(0.2, this.ctx.currentTime + time);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + time + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(this.ctx.currentTime + time);
+        osc.stop(this.ctx.currentTime + time + dur + 0.05);
+      });
+    } catch {
+      // AudioContext may be restricted
+    }
+  }
 }
 
 export const sound = new SoundEngine();

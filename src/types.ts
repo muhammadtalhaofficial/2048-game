@@ -36,6 +36,20 @@ export interface LeaderboardEntry {
   isCurrentPlayer?: boolean;
 }
 
+export interface StreakLeaderboardEntry {
+  id: string;
+  rank?: number;
+  playerName: string;
+  streakDays: number;
+  highestTile: number;
+  totalDailyGames: number;
+  countryCode: string;
+  countryName: string;
+  flag: string;
+  lastActiveDate: string;
+  isCurrentPlayer?: boolean;
+}
+
 export interface DailyChallengeState {
   dateStr: string;
   seed: number;
@@ -64,10 +78,14 @@ export interface Achievement {
   progressText?: string;
 }
 
+export type BoardTheme = 'classic' | 'solar-flare';
+
 export interface Settings {
   soundEnabled: boolean;
   colorblindMode: boolean;
   reducedMotion: boolean;
+  hapticsEnabled?: boolean;
+  boardTheme?: BoardTheme;
 }
 
 export interface SavedGameState {
@@ -89,4 +107,13 @@ export interface SavedGameState {
   timestamp: number;
   lastSavedFormatted?: string;
   rngSeed?: number;
+  moveHistory?: MoveRecord[];
+}
+
+export interface MoveRecord {
+  id: string;
+  moveNumber: number;
+  direction: Direction;
+  scoreDelta: number;
+  timestamp: number;
 }

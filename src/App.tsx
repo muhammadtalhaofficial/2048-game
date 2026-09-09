@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { GameMode, Direction, TileItem, GameSnapshot, GameStats, Achievement, Settings } from './types';
+import { GameMode, Direction, TileItem, GameSnapshot, GameStats, Achievement, Settings, MoveRecord } from './types';
 import {
   executeMove,
   getEmptyCells,
@@ -10,6 +10,8 @@ import {
 } from './utils/engine';
 import { calculateBestMove, MoveSuggestion } from './utils/minimax';
 import { sound } from './utils/sound';
+import { haptics } from './utils/haptics';
+import { triggerVictoryConfetti } from './utils/confetti';
 import { Header } from './components/Header';
 import { ScoreBoard } from './components/ScoreBoard';
 import { ActionBar } from './components/ActionBar';
@@ -80,10 +82,33 @@ export default function App() {
   const [showGameOver, setShowGameOver] = useState<boolean>(false);
   const [showWin, setShowWin] = useState<boolean>(false);
   const [showStats, setShowStats] = useState<boolean>(false);
-  const [statsInitialTab, setStatsInitialTab] = useState<'overview' | 'streak'>('overview');
+  const [statsInitialTab, setStatsInitialTab] = useState<'overview' | 'moves' | 'streak'>('overview');
   const [showSettings, setShowSettings] = useState<boolean>(false);
+
+  // Move History (tracks last 20 moves played)
+  const [moveHistory, setMoveHistory] = useState<MoveRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem('2048_move_history');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed.slice(0, 20);
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('2048_move_history', JSON.stringify(moveHistory.slice(0, 20)));
+    } catch {
+      // ignore
+    }
+  }, [moveHistory]);
   const [showConfirmRestart, setShowConfirmRestart] = useState<boolean>(false);
   const [showLeaderboard, setShowLeaderboard] = useState<boolean>(false);
+  const [leaderboardInitialTab, setLeaderboardInitialTab] = useState<'daily' | 'streak'>('daily');
 
   // Streak & Settings
   const [streakDays, setStreakDays] = useState<number>(() => {
@@ -118,8 +143,14 @@ export default function App() {
       soundEnabled: !sound.isMuted(),
       colorblindMode: false,
       reducedMotion: false,
+      hapticsEnabled: true,
     };
   });
+
+  const settingsRef = useRef<Settings>(settings);
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
 
   // Statistics & Milestones
   const [stats, setStats] = useState<GameStats>(() => {
@@ -223,7 +254,18 @@ export default function App() {
   const toggleSound = () => {
     const muted = sound.toggleMute();
     setIsMuted(muted);
-    setSettings((s) => ({ ...s, soundEnabled: !muted }));
+    setSettings((s) => {
+      const updated = { ...s, soundEnabled: !muted };
+      try {
+        localStorage.setItem('2048_settings', JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      return updated;
+    });
+    if (!muted) {
+      sound.playClick();
+    }
     showToast(muted ? 'Sound Muted' : 'Sound Enabled');
   };
 
@@ -283,6 +325,9 @@ export default function App() {
       }
 
       syncTilesFromMatrix(saved.matrix);
+      if (saved.moveHistory && Array.isArray(saved.moveHistory)) {
+        setMoveHistory(saved.moveHistory.slice(0, 20));
+      }
       gameStateRef.current = saved;
 
       if (hasActiveProgress(saved)) {
@@ -342,6 +387,7 @@ export default function App() {
       setMatrix(newMatrix);
       setScore(0);
       setMoves(0);
+      setMoveHistory([]);
       setElapsedSeconds(targetMode === 'timed' ? 180 : 0);
       setHasWon(false);
       setKeepPlaying(false);
@@ -384,6 +430,7 @@ export default function App() {
         usedUndo: false,
         usedHint: false,
         suggestionsRemaining: 3,
+        moveHistory: [],
         timestamp: Date.now(),
         rngSeed: targetMode === 'daily' ? dailyRngRef.current.currentSeed() : undefined,
       };
@@ -481,6 +528,9 @@ export default function App() {
             setIsOver(true);
             setShowGameOver(true);
             sound.playGameOver();
+            if (settingsRef.current.hapticsEnabled !== false) {
+              haptics.gameOver();
+            }
             return 0;
           }
           return prev - 1;
@@ -512,6 +562,11 @@ export default function App() {
           sound.playMerge(sim.maxMergedVal);
           setScoreDelta(sim.scoreDelta);
           setTimeout(() => setScoreDelta(null), 550);
+
+          // Tactile haptic feedback for tile merges (navigator.vibrate)
+          if (settingsRef.current.hapticsEnabled !== false) {
+            haptics.merge(sim.maxMergedVal);
+          }
 
           // Tactile scale feedback on streak fire icon when merging in daily challenge
           if (mode === 'daily') {
@@ -554,6 +609,17 @@ export default function App() {
         setScore(newScore);
         setMoves(newMoves);
 
+        // Record in Move History (last 20 moves played)
+        const newMoveRecord: MoveRecord = {
+          id: `${Date.now()}-${newMoves}`,
+          moveNumber: newMoves,
+          direction,
+          scoreDelta: sim.scoreDelta,
+          timestamp: Date.now(),
+        };
+        const updatedMoveHistory = [newMoveRecord, ...moveHistory].slice(0, 20);
+        setMoveHistory(updatedMoveHistory);
+
         // Timed mode bonus time (+2s per merge)
         if (mode === 'timed' && sim.scoreDelta > 0) {
           setElapsedSeconds((s) => Math.min(180, s + 2));
@@ -575,6 +641,10 @@ export default function App() {
           setHasWon(true);
           setShowWin(true);
           sound.playWin();
+          triggerVictoryConfetti(settingsRef.current.reducedMotion);
+          if (settingsRef.current.hapticsEnabled !== false) {
+            haptics.win();
+          }
 
           if (mode === 'daily') {
             submitDailyChallengeScore({
@@ -602,6 +672,9 @@ export default function App() {
           setIsOver(true);
           setShowGameOver(true);
           sound.playGameOver();
+          if (settingsRef.current.hapticsEnabled !== false) {
+            haptics.gameOver();
+          }
 
           if (mode === 'daily') {
             const result = submitDailyChallengeScore({
@@ -672,6 +745,7 @@ export default function App() {
           usedUndo,
           usedHint,
           suggestionsRemaining,
+          moveHistory: updatedMoveHistory,
           timestamp: Date.now(),
           rngSeed: mode === 'daily' ? dailyRngRef.current.currentSeed() : undefined,
         };
@@ -748,6 +822,9 @@ export default function App() {
     setElapsedSeconds(lastSnap.elapsedSeconds);
     setIsOver(false);
     setShowGameOver(false);
+
+    // Revert latest move from history
+    setMoveHistory((prev) => prev.slice(1));
 
     syncTilesFromMatrix(lastSnap.matrix);
     setActiveSuggestion(null);
@@ -942,8 +1019,9 @@ export default function App() {
         reducedMotion={settings.reducedMotion}
         isDark={isDark}
         isMuted={isMuted}
-        onOpenLeaderboard={() => {
+        onOpenLeaderboard={(tab = 'daily') => {
           sound.playClick();
+          setLeaderboardInitialTab(tab);
           setShowLeaderboard(true);
         }}
         onOpenStats={(tab = 'overview') => {
@@ -1039,6 +1117,7 @@ export default function App() {
           tiles={tiles}
           colorblindMode={settings.colorblindMode}
           reducedMotion={settings.reducedMotion}
+          boardTheme={streakDays >= 7 ? 'solar-flare' : 'classic'}
           onMove={enqueueMove}
         />
 
@@ -1095,6 +1174,7 @@ export default function App() {
         score={score}
         moves={moves}
         isDailyMode={mode === 'daily'}
+        reducedMotion={settings.reducedMotion}
         onContinue={() => {
           sound.playClick();
           setShowWin(false);
@@ -1115,6 +1195,8 @@ export default function App() {
         currentMoves={moves}
         currentElapsedSeconds={elapsedSeconds}
         isCleanRun={!usedUndo && !usedHint}
+        streakDays={streakDays}
+        initialTab={leaderboardInitialTab}
         onClose={() => setShowLeaderboard(false)}
         onShare={handleShare}
       />
@@ -1124,6 +1206,7 @@ export default function App() {
         stats={stats}
         achievements={achievements}
         streakDays={streakDays}
+        moveHistory={moveHistory}
         initialTab={statsInitialTab}
         onClose={() => setShowStats(false)}
       />

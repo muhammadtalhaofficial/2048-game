@@ -10,8 +10,8 @@ interface HeaderProps {
   reducedMotion?: boolean;
   isDark: boolean;
   isMuted: boolean;
-  onOpenLeaderboard: () => void;
-  onOpenStats: (initialTab?: 'overview' | 'streak') => void;
+  onOpenLeaderboard: (initialTab?: 'daily' | 'streak') => void;
+  onOpenStats: (initialTab?: 'overview' | 'moves' | 'streak') => void;
   onToggleSound: () => void;
   onToggleTheme: () => void;
   onOpenSettings: () => void;
@@ -128,14 +128,29 @@ export const Header: React.FC<HeaderProps> = ({
             <BarChart3 className="w-5 h-5" />
           </button>
 
+          {/* Quick Sound Toggle Button (Speaker Icon) */}
           <button
             id="btn-sound"
             type="button"
             onClick={onToggleSound}
-            aria-label="Toggle sound effects"
-            className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl text-[#7A6E65] dark:text-[#A89DAF] hover:text-[#4A4038] dark:hover:text-[#F7F5F2] hover:bg-[#EAE4DC] dark:hover:bg-[#231E2F] active:scale-95 transition-all cursor-pointer"
+            aria-label={isMuted ? 'Unmute game sound effects' : 'Mute game sound effects'}
+            aria-pressed={!isMuted}
+            title={isMuted ? 'Sound Effects: Muted (click to unmute)' : 'Sound Effects: Enabled (click to mute)'}
+            className={`w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl relative transition-all active:scale-90 cursor-pointer ${
+              isMuted
+                ? 'text-[#8C827A] dark:text-[#8E8299] hover:text-[#4A4038] dark:hover:text-[#F7F5F2] hover:bg-[#EAE4DC] dark:hover:bg-[#231E2F]'
+                : 'text-[#6C4AB6] dark:text-[#B39DDB] hover:bg-[#6C4AB6]/10 dark:hover:bg-[#6C4AB6]/20'
+            }`}
           >
-            {isMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+            {isMuted ? (
+              <VolumeX className="w-5 h-5 opacity-70" />
+            ) : (
+              <Volume2 className="w-5 h-5" />
+            )}
+            {/* Subtle active state indicator dot */}
+            {!isMuted && (
+              <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-xs ring-1 ring-white dark:ring-[#15121E]" />
+            )}
           </button>
 
           <button

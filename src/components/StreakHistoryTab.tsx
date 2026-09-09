@@ -17,14 +17,21 @@ import {
   CheckCircle2,
   CircleDot,
   Zap,
+  Sparkles,
 } from 'lucide-react';
 import { DailyActivityRecord, getStreakHistory } from '../utils/streakHistory';
 
 interface StreakHistoryTabProps {
   streakDays?: number;
+  onOpenCelebration?: () => void;
+  onSetStreak?: (days: number) => void;
 }
 
-export const StreakHistoryTab: React.FC<StreakHistoryTabProps> = ({ streakDays = 3 }) => {
+export const StreakHistoryTab: React.FC<StreakHistoryTabProps> = ({
+  streakDays = 3,
+  onOpenCelebration,
+  onSetStreak,
+}) => {
   const [viewMode, setViewMode] = useState<'chart' | 'calendar'>('chart');
   const [selectedDay, setSelectedDay] = useState<DailyActivityRecord | null>(null);
 
@@ -131,6 +138,90 @@ export const StreakHistoryTab: React.FC<StreakHistoryTabProps> = ({ streakDays =
             {history.bestScoreLast30 > 0 ? history.bestScoreLast30.toLocaleString() : '—'}
           </span>
         </div>
+      </div>
+
+      {/* 7-Day Streak Milestone Card */}
+      <div className="bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/35 dark:border-amber-500/40 rounded-2xl p-3 sm:p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+              <Flame className="w-4 h-4 fill-amber-500 text-amber-500" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-[#4A4038] dark:text-[#F7F5F2] flex items-center gap-1.5">
+                <span>7-Day Streak Milestone</span>
+                {streakDays >= 7 && (
+                  <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                    UNLOCKED
+                  </span>
+                )}
+              </span>
+              <span className="text-[10px] text-[#7C7067] dark:text-[#A89DAF] block">
+                {streakDays >= 7
+                  ? 'Solar Flare Board Theme unlocked & active'
+                  : 'Play 7 days in a row to unlock the Solar Flare theme'}
+              </span>
+            </div>
+          </div>
+
+          {streakDays >= 7 ? (
+            <button
+              id="btn-view-milestone-celebration"
+              type="button"
+              onClick={onOpenCelebration}
+              className="py-1 px-2.5 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 text-white font-bold text-[11px] flex items-center gap-1 shadow-xs hover:from-amber-600 hover:to-amber-700 active:scale-95 transition-all cursor-pointer shrink-0"
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>Celebrate</span>
+            </button>
+          ) : (
+            <span className="font-mono-num font-extrabold text-xs text-amber-700 dark:text-amber-300">
+              {streakDays}/7d
+            </span>
+          )}
+        </div>
+
+        {/* Progress Bar */}
+        <div className="space-y-1">
+          <div className="w-full bg-[#EAE4DC] dark:bg-[#251E33] h-2 rounded-full overflow-hidden border border-[#DDD5CC] dark:border-[#382F48]">
+            <div
+              className="h-full bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 rounded-full transition-all duration-500"
+              style={{ width: `${Math.min(100, Math.round((streakDays / 7) * 100))}%` }}
+            />
+          </div>
+          <div className="flex items-center justify-between text-[9px] text-[#7C7067] dark:text-[#A89DAF]">
+            <span>Start (Day 1)</span>
+            <span>Solar Flare Reward (Day 7)</span>
+          </div>
+        </div>
+
+        {/* Quick test control for simulation */}
+        {onSetStreak && (
+          <div className="pt-1 flex items-center justify-between border-t border-amber-500/20 text-[10px]">
+            <span className="text-[#7C7067] dark:text-[#A89DAF] italic">
+              Testing simulator:
+            </span>
+            <div className="flex items-center gap-1.5">
+              {streakDays < 7 ? (
+                <button
+                  type="button"
+                  onClick={() => onSetStreak(7)}
+                  className="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-300 font-bold transition-colors cursor-pointer"
+                >
+                  ⚡ Set Streak to 7
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onSetStreak(3)}
+                  className="px-2 py-0.5 rounded bg-[#EAE4DC] dark:bg-[#251E33] hover:bg-[#DDD5CC] text-[#7C7067] dark:text-[#A89DAF] font-bold transition-colors cursor-pointer"
+                >
+                  Reset Streak to 3
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 2. Visual View Switcher (Bar Chart vs Calendar View) */}
