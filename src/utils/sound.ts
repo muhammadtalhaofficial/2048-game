@@ -157,6 +157,30 @@ class SoundEngine {
     }
   }
 
+  public playCascadePop(index: number = 0) {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+    try {
+      // Pentatonic ascending chime scale for pleasant cascade harmony
+      const scale = [392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0];
+      const freq = scale[index % scale.length];
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.04, this.ctx.currentTime + 0.09);
+      gain.gain.setValueAtTime(0.07, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.11);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start();
+      osc.stop(this.ctx.currentTime + 0.12);
+    } catch {
+      // AudioContext may be restricted
+    }
+  }
+
   public playFanfare() {
     if (this.muted) return;
     this.init();

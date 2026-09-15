@@ -6,6 +6,7 @@ import {
   isGameOver,
   getMaxTile,
   getDailySeed,
+  getDailyDateString,
   seededRandom,
 } from './utils/engine';
 import { calculateBestMove, MoveSuggestion } from './utils/minimax';
@@ -212,6 +213,7 @@ export default function App() {
   const inputQueueRef = useRef<Direction[]>([]);
   const isTickingRef = useRef<boolean>(false);
   const dailyRngRef = useRef(seededRandom(getDailySeed()));
+  const [cascadeKey, setCascadeKey] = useState<number>(0);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -271,9 +273,15 @@ export default function App() {
 
   // Convert raw 2D matrix into visual TileItem list with stable IDs
   const syncTilesFromMatrix = useCallback(
-    (mat: number[][], spawnedCoord?: { r: number; c: number }, mergedCoords?: Array<{ r: number; c: number }>) => {
+    (
+      mat: number[][],
+      spawnedCoord?: { r: number; c: number },
+      mergedCoords?: Array<{ r: number; c: number }>,
+      isInitialCascade?: boolean
+    ) => {
       const newTiles: TileItem[] = [];
       const s = mat.length;
+      let cascadeCounter = 0;
 
       for (let r = 0; r < s; r++) {
         for (let c = 0; c < s; c++) {
@@ -292,6 +300,8 @@ export default function App() {
             val,
             isNew,
             isMerged,
+            isInitial: isInitialCascade,
+            cascadeIndex: isInitialCascade ? cascadeCounter++ : undefined,
           });
         }
       }
@@ -302,7 +312,7 @@ export default function App() {
 
   // Restores a saved game onto the board cleanly
   const restoreGameState = useCallback(
-    (saved: SavedGameState) => {
+    (saved: SavedGameState, isInitialCascade: boolean = false) => {
       setMode(saved.mode);
       setMatrix(saved.matrix);
       setScore(saved.score);
@@ -324,7 +334,10 @@ export default function App() {
         dailyRngRef.current.setSeed(saved.rngSeed);
       }
 
-      syncTilesFromMatrix(saved.matrix);
+      syncTilesFromMatrix(saved.matrix, undefined, undefined, isInitialCascade);
+      if (isInitialCascade) {
+        setCascadeKey((k) => k + 1);
+      }
       if (saved.moveHistory && Array.isArray(saved.moveHistory)) {
         setMoveHistory(saved.moveHistory.slice(0, 20));
       }
@@ -412,7 +425,8 @@ export default function App() {
         setBestScore(0);
       }
 
-      syncTilesFromMatrix(newMatrix);
+      syncTilesFromMatrix(newMatrix, undefined, undefined, true);
+      setCascadeKey((k) => k + 1);
 
       const initialSave: SavedGameState = {
         version: 1,
@@ -467,7 +481,7 @@ export default function App() {
     // 2. Check if target mode has a saved game with progress
     const modeSave = loadModeGameState(newMode);
     if (modeSave && hasActiveProgress(modeSave)) {
-      restoreGameState(modeSave);
+      restoreGameState(modeSave, true);
       showToast(`Resumed ${newMode.toUpperCase()} (Score: ${modeSave.score.toLocaleString()})`);
     } else {
       setMode(newMode);
@@ -480,7 +494,7 @@ export default function App() {
   useEffect(() => {
     const activeSave = loadActiveGameState();
     if (activeSave && hasActiveProgress(activeSave)) {
-      restoreGameState(activeSave);
+      restoreGameState(activeSave, true);
       showToast(`Restored saved game (Score: ${activeSave.score.toLocaleString()})`);
     } else {
       initBoard('classic', true);
@@ -686,6 +700,16 @@ export default function App() {
               cleanRun: !usedUndo && !usedHint,
             });
             showToast(`Daily Score: ${newScore.toLocaleString()} (Rank #${result.rank} of ${result.totalCompetitors})`);
+
+            // Daily completion streak progression
+            const todayStr = getDailyDateString();
+            const lastStreakDate = localStorage.getItem('2048_last_streak_date');
+            if (lastStreakDate !== todayStr) {
+              try {
+                localStorage.setItem('2048_last_streak_date', todayStr);
+              } catch {}
+              setStreakDays((prev) => prev + 1);
+            }
           }
         }
 
@@ -1118,6 +1142,7 @@ export default function App() {
           colorblindMode={settings.colorblindMode}
           reducedMotion={settings.reducedMotion}
           boardTheme={streakDays >= 7 ? 'solar-flare' : 'classic'}
+          cascadeKey={cascadeKey}
           onMove={enqueueMove}
         />
 
@@ -1208,6 +1233,13 @@ export default function App() {
         streakDays={streakDays}
         moveHistory={moveHistory}
         initialTab={statsInitialTab}
+        onSetStreak={(days) => {
+          setStreakDays(days);
+          if (settings.hapticsEnabled !== false) {
+            haptics.lightTap();
+          }
+          showToast(days > streakDays ? `🔥 Streak set to ${days} days!` : `Streak reset to ${days} days`);
+        }}
         onClose={() => setShowStats(false)}
       />
 
@@ -1247,6 +1279,40 @@ export default function App() {
           });
         }}
         onResetSavedGame={handleResetSavedGame}
+        onTriggerCascade={() => {
+          sound.playClick();
+          setShowSettings(false);
+          setTiles((prev) =>
+            prev.map((t, idx) => ({
+              ...t,
+              isInitial: true,
+              cascadeIndex: idx,
+            }))
+          );
+          setCascadeKey((k) => k + 1);
+          showToast('✨ Replaying initial tiles cascade...');
+        }}
+        onIncrementStreak={() => {
+          sound.playClick();
+          setStreakDays((prev) => {
+            const next = prev + 1;
+            if (settings.hapticsEnabled !== false) {
+              haptics.lightTap();
+            }
+            showToast(`🔥 Streak incremented to ${next} days!`);
+            return next;
+          });
+        }}
+        onTestVictory={() => {
+          sound.playClick();
+          setShowSettings(false);
+          setShowWin(true);
+          sound.playWin();
+          triggerVictoryConfetti(settings.reducedMotion);
+          if (settings.hapticsEnabled !== false) {
+            haptics.win();
+          }
+        }}
         onClose={() => setShowSettings(false)}
       />
 

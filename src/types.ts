@@ -9,6 +9,8 @@ export interface TileItem {
   val: number;
   isNew?: boolean;
   isMerged?: boolean;
+  isInitial?: boolean;
+  cascadeIndex?: number;
 }
 
 export interface GameSnapshot {

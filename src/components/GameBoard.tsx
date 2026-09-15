@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { Direction, TileItem, BoardTheme } from '../types';
 import { getTileStyle } from '../utils/engine';
+import { sound } from '../utils/sound';
 
 interface GameBoardProps {
   size: number;
@@ -8,6 +9,7 @@ interface GameBoardProps {
   colorblindMode: boolean;
   reducedMotion: boolean;
   boardTheme?: BoardTheme;
+  cascadeKey?: number;
   onMove: (direction: Direction) => void;
 }
 
@@ -17,6 +19,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   colorblindMode,
   reducedMotion,
   boardTheme = 'classic',
+  cascadeKey = 0,
   onMove,
 }) => {
   const boardRef = useRef<HTMLDivElement | null>(null);
@@ -28,6 +31,66 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const [isResizing, setIsResizing] = useState<boolean>(false);
   const [sizeChangeInfo, setSizeChangeInfo] = useState<{ from: number; to: number } | null>(null);
   const resizeTimerRef = useRef<number | null>(null);
+
+  // Cascade-in stagger animation for initial board load (CSS transitions)
+  const [cascadeActive, setCascadeActive] = useState<boolean>(false);
+  const [cascadeSettled, setCascadeSettled] = useState<boolean>(true);
+  const [isGridGlowing, setIsGridGlowing] = useState<boolean>(false);
+  const cascadeTimersRef = useRef<number[]>([]);
+
+  const hasInitialTiles = tiles.some((t) => t.isInitial);
+
+  useEffect(() => {
+    // Clear any pending timers
+    cascadeTimersRef.current.forEach((id) => clearTimeout(id));
+    cascadeTimersRef.current = [];
+
+    if (!hasInitialTiles || reducedMotion) {
+      setCascadeActive(true);
+      setCascadeSettled(true);
+      setIsGridGlowing(false);
+      return;
+    }
+
+    // Start cascade sequence
+    setCascadeActive(false);
+    setCascadeSettled(false);
+    setIsGridGlowing(true);
+
+    // Give DOM consecutive animation frames to render the initial 'cascade-hidden' state
+    const raf1 = requestAnimationFrame(() => {
+      const raf2 = requestAnimationFrame(() => {
+        setCascadeActive(true);
+
+        // Play gentle cascade chime for each initial tile in stagger sequence
+        tiles.forEach((t) => {
+          if (t.isInitial && t.cascadeIndex !== undefined) {
+            const delay = t.cascadeIndex * 110 + 20;
+            const timer = window.setTimeout(() => {
+              sound.playCascadePop(t.cascadeIndex);
+            }, delay);
+            cascadeTimersRef.current.push(timer);
+          }
+        });
+
+        // Mark cascade as settled once animation completes
+        const initialCount = tiles.filter((t) => t.isInitial).length;
+        const settleDelay = Math.max(initialCount * 110 + 550, 700);
+        const settleTimer = window.setTimeout(() => {
+          setCascadeSettled(true);
+          setIsGridGlowing(false);
+        }, settleDelay);
+        cascadeTimersRef.current.push(settleTimer);
+      });
+      cascadeTimersRef.current.push(raf2 as unknown as number);
+    });
+    cascadeTimersRef.current.push(raf1 as unknown as number);
+
+    return () => {
+      cascadeTimersRef.current.forEach((id) => clearTimeout(id));
+      cascadeTimersRef.current = [];
+    };
+  }, [hasInitialTiles, cascadeKey, reducedMotion]);
 
   useEffect(() => {
     if (prevSizeRef.current !== size) {
@@ -154,7 +217,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         id="game-board"
         className={`tactile-board theme-${boardTheme} w-full max-w-[380px] aspect-square p-2.5 sm:p-3 rounded-2xl relative touch-none overflow-hidden ${
           isResizing && !reducedMotion ? 'animate-board-resize' : ''
-        }`}
+        } ${isGridGlowing && !reducedMotion ? 'animate-grid-cascade-glow' : ''}`}
       >
         {/* Background Grid Cells */}
         <div
@@ -193,20 +256,29 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             const leftPercent = tile.c * (cellPercent + gapPercent);
             const topPercent = tile.r * (cellPercent + gapPercent);
 
+            const isCascadeTile = tile.isInitial && !cascadeSettled && !reducedMotion;
+            const cascadeDelayMs = isCascadeTile ? (tile.cascadeIndex ?? 0) * 110 : 0;
+            const cascadeClass = isCascadeTile
+              ? `tile-cascade-item ${cascadeActive ? 'cascade-visible' : 'cascade-hidden'}`
+              : '';
+
             return (
               <div
                 key={tile.id}
                 id={`tile-${tile.id}`}
-                className={`absolute flex flex-col items-center justify-center rounded-xl font-sans select-none ${style.bg} ${style.textColor} ${style.glow || ''} ${
-                  tile.isNew && !reducedMotion ? 'animate-pop-spawn' : ''
+                className={`absolute flex flex-col items-center justify-center rounded-xl font-sans select-none ${style.bg} ${style.textColor} ${style.glow || ''} ${cascadeClass} ${
+                  tile.isNew && !isCascadeTile && !reducedMotion ? 'animate-pop-spawn' : ''
                 } ${tile.isMerged && !reducedMotion ? 'animate-pulse-merge z-10' : ''}`}
                 style={{
                   width: `${cellPercent}%`,
                   height: `${cellPercent}%`,
                   left: `${leftPercent}%`,
                   top: `${topPercent}%`,
+                  transitionDelay: isCascadeTile ? `${cascadeDelayMs}ms` : undefined,
                   transition: reducedMotion
                     ? 'none'
+                    : isCascadeTile
+                    ? undefined
                     : isResizing
                     ? 'width 300ms cubic-bezier(0.2, 0, 0.1, 1), height 300ms cubic-bezier(0.2, 0, 0.1, 1), left 300ms cubic-bezier(0.2, 0, 0.1, 1), top 300ms cubic-bezier(0.2, 0, 0.1, 1), font-size 250ms ease, transform 300ms ease'
                     : 'left 110ms cubic-bezier(0.2, 0, 0.1, 1), top 110ms cubic-bezier(0.2, 0, 0.1, 1)',

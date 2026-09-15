@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { Trophy, BarChart3, Volume2, VolumeX, Moon, Sun, Settings as SettingsIcon, Flame } from 'lucide-react';
 import { GameMode } from '../types';
@@ -30,6 +30,24 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleTheme,
   onOpenSettings,
 }) => {
+  // Track streak increments to trigger smooth CSS spring-like animation
+  const prevStreakRef = useRef<number>(streakDays);
+  const [isSpringIncrement, setIsSpringIncrement] = useState<boolean>(false);
+  const [springKey, setSpringKey] = useState<number>(0);
+
+  useEffect(() => {
+    if (streakDays > prevStreakRef.current) {
+      setIsSpringIncrement(true);
+      setSpringKey((k) => k + 1);
+      const timer = setTimeout(() => {
+        setIsSpringIncrement(false);
+      }, 900);
+      prevStreakRef.current = streakDays;
+      return () => clearTimeout(timer);
+    }
+    prevStreakRef.current = streakDays;
+  }, [streakDays]);
+
   const getModeLabel = (m: GameMode) => {
     switch (m) {
       case 'classic':
@@ -76,13 +94,23 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => onOpenStats('streak')}
             aria-label={`Daily challenge streak: ${streakDays} day${streakDays === 1 ? '' : 's'}. Click to view streak history`}
             title={`Daily Challenge Streak: ${streakDays} day${streakDays === 1 ? '' : 's'} (click to view streak history)`}
-            className="flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/10 dark:bg-amber-500/20 border border-amber-500/25 dark:border-amber-500/35 px-2 py-0.5 rounded-full hover:bg-amber-500/20 dark:hover:bg-amber-500/30 active:scale-95 transition-all cursor-pointer shrink-0"
+            className={`relative flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/10 dark:bg-amber-500/20 border border-amber-500/25 dark:border-amber-500/35 px-2 py-0.5 rounded-full hover:bg-amber-500/20 dark:hover:bg-amber-500/30 active:scale-95 transition-all cursor-pointer shrink-0 ${
+              isSpringIncrement
+                ? 'animate-streak-badge-glow border-amber-500/70 dark:border-amber-400/80 ring-2 ring-amber-400/30'
+                : ''
+            }`}
           >
+            {isSpringIncrement && (
+              <span
+                key={`halo-${springKey}`}
+                className="absolute inset-0 rounded-full bg-amber-400/20 animate-ping pointer-events-none"
+              />
+            )}
             <motion.span
-              key={streakPulseTrigger}
+              key={`pulse-${streakPulseTrigger}`}
               initial={false}
               animate={
-                streakPulseTrigger && streakPulseTrigger > 0
+                !isSpringIncrement && streakPulseTrigger && streakPulseTrigger > 0
                   ? {
                       scale: reducedMotion ? [1, 1.15, 1] : [1, 1.45, 0.92, 1],
                       filter: [
@@ -97,11 +125,25 @@ export const Header: React.FC<HeaderProps> = ({
                 duration: 0.35,
                 ease: [0.34, 1.56, 0.64, 1],
               }}
-              className="inline-flex items-center justify-center shrink-0 origin-center"
+              className="inline-flex items-center justify-center shrink-0 origin-bottom"
             >
-              <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+              <span
+                key={`flame-${springKey}`}
+                className={`inline-flex items-center justify-center origin-bottom ${
+                  isSpringIncrement ? 'animate-streak-spring' : ''
+                }`}
+              >
+                <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+              </span>
             </motion.span>
-            <span className="font-mono-num font-extrabold">{streakDays}</span>
+            <span
+              key={`num-${springKey}`}
+              className={`font-mono-num font-extrabold ${
+                isSpringIncrement ? 'animate-streak-number-pop text-amber-600 dark:text-amber-400' : ''
+              }`}
+            >
+              {streakDays}
+            </span>
           </button>
         </div>
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -34,6 +34,22 @@ export const StreakHistoryTab: React.FC<StreakHistoryTabProps> = ({
 }) => {
   const [viewMode, setViewMode] = useState<'chart' | 'calendar'>('chart');
   const [selectedDay, setSelectedDay] = useState<DailyActivityRecord | null>(null);
+
+  // Track streak increments for smooth CSS spring animation
+  const prevStreakRef = useRef<number>(streakDays);
+  const [isSpringIncrement, setIsSpringIncrement] = useState<boolean>(false);
+  const [springKey, setSpringKey] = useState<number>(0);
+
+  useEffect(() => {
+    if (streakDays > prevStreakRef.current) {
+      setIsSpringIncrement(true);
+      setSpringKey((k) => k + 1);
+      const timer = setTimeout(() => setIsSpringIncrement(false), 900);
+      prevStreakRef.current = streakDays;
+      return () => clearTimeout(timer);
+    }
+    prevStreakRef.current = streakDays;
+  }, [streakDays]);
 
   const history = getStreakHistory(streakDays);
 
@@ -101,14 +117,32 @@ export const StreakHistoryTab: React.FC<StreakHistoryTabProps> = ({
       {/* 1. Header Streak KPI Cards */}
       <div className="grid grid-cols-3 gap-2">
         {/* Current Streak */}
-        <div className="bg-[#F7F5F2] dark:bg-[#15121E] border border-[#DDD5CC] dark:border-[#362E48] p-3 rounded-xl text-center flex flex-col items-center justify-center">
+        <div
+          className={`bg-[#F7F5F2] dark:bg-[#15121E] border p-3 rounded-xl text-center flex flex-col items-center justify-center transition-all ${
+            isSpringIncrement
+              ? 'border-amber-500/80 ring-2 ring-amber-400/30 animate-streak-badge-glow'
+              : 'border-[#DDD5CC] dark:border-[#362E48]'
+          }`}
+        >
           <div className="flex items-center gap-1 mb-0.5">
-            <Flame className="w-4 h-4 text-amber-500 fill-amber-500" />
+            <span
+              key={`kpi-flame-${springKey}`}
+              className={`inline-flex items-center justify-center origin-bottom ${
+                isSpringIncrement ? 'animate-streak-spring' : ''
+              }`}
+            >
+              <Flame className="w-4 h-4 text-amber-500 fill-amber-500" />
+            </span>
             <span className="text-[10px] uppercase font-bold text-[#7C7067] dark:text-[#A89DAF]">
               Current
             </span>
           </div>
-          <span className="font-mono-num font-black text-xl text-amber-700 dark:text-amber-300">
+          <span
+            key={`kpi-num-${springKey}`}
+            className={`font-mono-num font-black text-xl text-amber-700 dark:text-amber-300 ${
+              isSpringIncrement ? 'animate-streak-number-pop text-amber-600 dark:text-amber-400' : ''
+            }`}
+          >
             {history.currentStreak} <span className="text-xs font-bold text-[#7C7067] dark:text-[#A89DAF]">days</span>
           </span>
         </div>
@@ -144,8 +178,19 @@ export const StreakHistoryTab: React.FC<StreakHistoryTabProps> = ({
       <div className="bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/35 dark:border-amber-500/40 rounded-2xl p-3 sm:p-3.5 space-y-2.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
-              <Flame className="w-4 h-4 fill-amber-500 text-amber-500" />
+            <div
+              className={`w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0 transition-all ${
+                isSpringIncrement ? 'ring-2 ring-amber-400/60 shadow-sm' : ''
+              }`}
+            >
+              <span
+                key={`milestone-flame-${springKey}`}
+                className={`inline-flex items-center justify-center origin-bottom ${
+                  isSpringIncrement ? 'animate-streak-spring' : ''
+                }`}
+              >
+                <Flame className="w-4 h-4 fill-amber-500 text-amber-500" />
+              </span>
             </div>
             <div>
               <span className="text-xs font-black text-[#4A4038] dark:text-[#F7F5F2] flex items-center gap-1.5">
@@ -202,6 +247,16 @@ export const StreakHistoryTab: React.FC<StreakHistoryTabProps> = ({
               Testing simulator:
             </span>
             <div className="flex items-center gap-1.5">
+              <button
+                id="btn-increment-streak-test"
+                type="button"
+                onClick={() => onSetStreak(streakDays + 1)}
+                className="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-bold transition-all cursor-pointer flex items-center gap-1 shadow-xs"
+                title="Increment streak by 1 to test spring animation"
+              >
+                <Flame className="w-3 h-3 fill-white" />
+                <span>+1 Streak</span>
+              </button>
               {streakDays < 7 ? (
                 <button
                   type="button"

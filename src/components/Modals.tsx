@@ -248,6 +248,14 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             Keep Going (Endless Mode)
           </button>
           <button
+            id="win-btn-confetti"
+            type="button"
+            onClick={() => triggerVictoryConfetti(reducedMotion)}
+            className="min-h-[44px] w-full py-2 px-4 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold text-sm rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer border border-amber-500/30"
+          >
+            <Sparkles className="w-4 h-4 text-amber-500" /> Celebrate Again (Confetti)
+          </button>
+          <button
             id="win-btn-share"
             type="button"
             onClick={onShare}
@@ -268,6 +276,7 @@ interface StatsModalProps {
   streakDays?: number;
   moveHistory?: MoveRecord[];
   initialTab?: 'overview' | 'moves' | 'streak';
+  onSetStreak?: (days: number) => void;
   onClose: () => void;
 }
 
@@ -278,6 +287,7 @@ export const StatsModal: React.FC<StatsModalProps> = ({
   streakDays = 3,
   moveHistory = [],
   initialTab = 'overview',
+  onSetStreak,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'moves' | 'streak'>(initialTab);
@@ -383,7 +393,7 @@ export const StatsModal: React.FC<StatsModalProps> = ({
         {/* Content */}
         <div className="p-5 overflow-y-auto space-y-4">
           {activeTab === 'streak' ? (
-            <StreakHistoryTab streakDays={streakDays} />
+            <StreakHistoryTab streakDays={streakDays} onSetStreak={onSetStreak} />
           ) : activeTab === 'moves' ? (
             <MoveHistorySection moves={moveHistory} />
           ) : (
@@ -572,6 +582,9 @@ interface SettingsModalProps {
   hasSavedGame?: boolean;
   onUpdateSettings: (newSettings: Partial<Settings>) => void;
   onResetSavedGame?: () => void;
+  onTestVictory?: () => void;
+  onIncrementStreak?: () => void;
+  onTriggerCascade?: () => void;
   onClose: () => void;
 }
 
@@ -583,6 +596,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   hasSavedGame = false,
   onUpdateSettings,
   onResetSavedGame,
+  onTestVictory,
+  onIncrementStreak,
+  onTriggerCascade,
   onClose,
 }) => {
   const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
@@ -761,6 +777,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </span>
             </div>
           </div>
+
+          {/* Test Victory Celebration Preview */}
+          {onTestVictory && (
+            <button
+              id="btn-test-victory-confetti"
+              type="button"
+              onClick={onTestVictory}
+              className="w-full py-2.5 px-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 text-amber-500" /> Preview 2048 Victory & Confetti
+            </button>
+          )}
+
+          {/* Test Streak Fire Spring Animation */}
+          {onIncrementStreak && (
+            <button
+              id="btn-test-streak-spring"
+              type="button"
+              onClick={onIncrementStreak}
+              className="w-full py-2.5 px-3 bg-gradient-to-r from-amber-500/15 to-orange-500/15 hover:from-amber-500/25 hover:to-orange-500/25 text-amber-800 dark:text-amber-200 border border-amber-500/35 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+            >
+              <Flame className="w-4 h-4 text-amber-500 fill-amber-500" /> Test Streak Fire Spring Animation (+1 Day)
+            </button>
+          )}
+
+          {/* Test Board Initial Tiles Cascade-In Stagger Animation */}
+          {onTriggerCascade && (
+            <button
+              id="btn-test-cascade-animation"
+              type="button"
+              onClick={onTriggerCascade}
+              className="w-full py-2.5 px-3 bg-gradient-to-r from-purple-500/15 to-indigo-500/15 hover:from-purple-500/25 hover:to-indigo-500/25 text-purple-800 dark:text-purple-200 border border-purple-500/35 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 text-purple-500" /> Replay Initial Tiles Cascade-In Animation
+            </button>
+          )}
 
           {/* Controls hint */}
           <div className="p-3 bg-[#F7F5F2] dark:bg-[#15121E] rounded-xl border border-[#DDD5CC] dark:border-[#362E48] space-y-1 text-xs text-[#7C7067] dark:text-[#A89DAF]">
